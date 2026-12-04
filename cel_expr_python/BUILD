@@ -1,5 +1,6 @@
 load("@pybind11_bazel//:build_defs.bzl", "pybind_extension", "pybind_library")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rules_python//python:py_library.bzl", "py_library")
 load("@rules_python//python:py_test.bzl", "py_test")
 
 package(default_visibility = ["//visibility:public"])
@@ -20,6 +21,7 @@ pybind_library(
         "py_cel_expression.cc",
         "py_cel_function.cc",
         "py_cel_function_decl.cc",
+        "py_cel_optional.cc",
         "py_cel_options.cc",
         "py_cel_overload.cc",
         "py_cel_python_extension.cc",
@@ -38,6 +40,7 @@ pybind_library(
         "py_cel_expression.h",
         "py_cel_function.h",
         "py_cel_function_decl.h",
+        "py_cel_optional.h",
         "py_cel_options.h",
         "py_cel_overload.h",
         "py_cel_python_extension.h",
@@ -150,20 +153,36 @@ cc_library(
     ],
 )
 
+py_library(
+    name = "leak_check",
+    testonly = True,
+    srcs = ["leak_check.py"],
+    type_checking = True,
+    visibility = [":__subpackages__"],
+)
+
 py_test(
     name = "cel_test",
     srcs = ["cel_test.py"],
     data = [
         ":cel",
+        "//cel_expr_python/ext:ext_optional",
     ],
+    type_checking = True,
     deps = [
+        ":leak_check",
         "//testing:proto2_test_all_types_py_pb2",
         "@com_google_absl_py//absl/testing:absltest",
+        "@com_google_absl_py//absl/testing:parameterized",
+        "@com_google_cel_spec//proto/cel/expr:checked_py_pb2",
         "@com_google_protobuf//:protobuf",
         "@com_google_protobuf//:protobuf_python",
     ] + select({
         "@platforms//os:windows": [],
-        "//conditions:default": [":cel"],
+        "//conditions:default": [
+            ":cel",
+            "//cel_expr_python/ext:ext_optional",
+        ],
     }),
 )
 
@@ -173,7 +192,9 @@ py_test(
     data = [
         ":cel",
     ],
+    type_checking = True,
     deps = [
+        ":leak_check",
         "//testing:proto2_test_all_types_py_pb2",
         "@com_google_absl_py//absl/testing:absltest",
     ] + select({
@@ -193,9 +214,11 @@ py_test(
         "//cel_expr_python/ext:ext_optional",
         "//cel_expr_python/ext:ext_strings",
     ],
+    type_checking = True,
     deps = [
         "//testing:proto2_test_all_types_py_pb2",
         "@com_google_absl_py//absl/testing:absltest",
+        "@com_google_absl_py//absl/testing:parameterized",
     ] + select({
         "@platforms//os:windows": [],
         "//conditions:default": [
