@@ -16,6 +16,7 @@
 
 #include <Python.h>
 
+#include <cstddef>
 #include <memory>
 #include <string>
 #include <utility>
@@ -32,6 +33,7 @@
 #include "cel_expr_python/py_cel_arena.h"
 #include "cel_expr_python/py_cel_env_internal.h"
 #include "cel_expr_python/py_cel_type.h"
+#include "cel_expr_python/py_cel_unknown.h"
 #include "cel_expr_python/py_cel_value.h"
 #include "cel_expr_python/py_error_status.h"
 #include "cel_expr_python/status_macros.h"
@@ -107,14 +109,58 @@ absl::StatusOr<cel::Value> PyCelFunctionAdapter::Invoke(
   CEL_PYTHON_ASSIGN_OR_RETURN(auto py_arena,
                               PyCelArena::FromProtoArena(context.arena()));
   PyObject* py_args = PyTuple_New(args.size());
-  for (int i = 0; i < args.size(); ++i) {
-    PyTuple_SetItem(py_args, i,
-                    CelValueToPyObject(args[i], env, py_arena,
-                                       /*plain_value=*/true));
+  if (py_args == nullptr) {
+    absl::Status status = PyErr_toStatus();
+    if (status.ok()) {
+      status = absl::ResourceExhaustedError("Failed to allocate args tuple");
+    }
+    return cel::ErrorValue::From(status, context.arena());
+  }
+  for (size_t i = 0; i < args.size(); ++i) {
+    PyObject* py_arg = CelValueToPyObject(args[i], env, py_arena,
+                                          /*plain_value=*/true);
+    if (py_arg == nullptr) {
+      absl::Status status = PyErr_toStatus();
+      Py_DECREF(py_args);
+      if (status.ok()) {
+        status = absl::InternalError(
+            "Failed to convert CEL argument to Python object");
+      }
+      return cel::ErrorValue::From(status, context.arena());
+    }
+    PyTuple_SetItem(py_args, i, py_arg);
   }
   PyObject* result = PyObject_CallObject(py_function_, py_args);
-  Py_DECREF(py_args);
+  if (result == nullptr) {
+    py::object unknown_exc_type = GetUnknownFunctionResultErrorType();
+    if (unknown_exc_type && PyErr_ExceptionMatches(unknown_exc_type.ptr())) {
+      PyObject *ptype, *pvalue, *ptraceback;
+      PyErr_Fetch(&ptype, &pvalue, &ptraceback);
+      PyErr_NormalizeException(&ptype, &pvalue, &ptraceback);
+      std::string message = "unknown function result";
+      if (pvalue != nullptr) {
+        PyObject* pystr = PyObject_Str(pvalue);
+        const char* cstr = pystr != nullptr ? PyUnicode_AsUTF8(pystr) : nullptr;
+        if (cstr != nullptr) {
+          message = cstr;
+        } else {
+          PyErr_Clear();
+        }
+        Py_XDECREF(pystr);
+      }
+      Py_XDECREF(ptype);
+      Py_XDECREF(pvalue);
+      Py_XDECREF(ptraceback);
+      Py_DECREF(py_args);
+      return cel::UnknownFunctionResultError(message, context.arena());
+    }
+  }
   absl::Status status = PyErr_toStatus();
+  Py_DECREF(py_args);
+  if (status.ok() && result == nullptr) {
+    status = absl::InternalError(
+        "Python function returned null without setting an error");
+  }
   if (!status.ok()) {
     Py_XDECREF(result);
     return cel::ErrorValue::From(status, context.arena());
@@ -123,8 +169,15 @@ absl::StatusOr<cel::Value> PyCelFunctionAdapter::Invoke(
   absl::StatusOr<cel::Value> cel_result = PyObjectToCelValue(
       result, return_type_,
       [this]() {
-        return absl::StrFormat("Python function '%s'",
-                               PyUnicode_AsUTF8(PyObject_Repr(py_function_)));
+        PyObject* repr = PyObject_Repr(py_function_);
+        const char* repr_cstr =
+            repr != nullptr ? PyUnicode_AsUTF8(repr) : nullptr;
+        if (repr_cstr == nullptr) {
+          PyErr_Clear();
+        }
+        std::string repr_str = repr_cstr != nullptr ? repr_cstr : "<unknown>";
+        Py_XDECREF(repr);
+        return absl::StrFormat("Python function '%s'", repr_str);
       },
       env, context.arena());
   Py_XDECREF(result);
