@@ -1,5 +1,6 @@
 load("@pybind11_bazel//:build_defs.bzl", "pybind_extension", "pybind_library")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rules_python//python:py_library.bzl", "py_library")
 load("@rules_python//python:py_test.bzl", "py_test")
 
 package(default_visibility = ["//visibility:public"])
@@ -20,10 +21,12 @@ pybind_library(
         "py_cel_expression.cc",
         "py_cel_function.cc",
         "py_cel_function_decl.cc",
+        "py_cel_optional.cc",
         "py_cel_options.cc",
         "py_cel_overload.cc",
         "py_cel_python_extension.cc",
         "py_cel_type.cc",
+        "py_cel_unknown.cc",
         "py_cel_value.cc",
         "py_descriptor_database.cc",
         "py_message_factory.cc",
@@ -38,10 +41,12 @@ pybind_library(
         "py_cel_expression.h",
         "py_cel_function.h",
         "py_cel_function_decl.h",
+        "py_cel_optional.h",
         "py_cel_options.h",
         "py_cel_overload.h",
         "py_cel_python_extension.h",
         "py_cel_type.h",
+        "py_cel_unknown.h",
         "py_cel_value.h",
         "py_cel_value_provider.h",
         "py_descriptor_database.h",
@@ -50,6 +55,7 @@ pybind_library(
     tags = ["freethreading_compatible"],
     visibility = [":__subpackages__"],
     deps = [
+        ":cel_compiler_capsule",
         ":cel_extension",
         ":status_macros",
         "@com_google_absl//absl/base",
@@ -57,6 +63,7 @@ pybind_library(
         "@com_google_absl//absl/base:no_destructor",
         "@com_google_absl//absl/container:flat_hash_map",
         "@com_google_absl//absl/functional:function_ref",
+        "@com_google_absl//absl/hash",
         "@com_google_absl//absl/log:absl_check",
         "@com_google_absl//absl/log:absl_log",
         "@com_google_absl//absl/status",
@@ -67,6 +74,7 @@ pybind_library(
         "@com_google_absl//absl/time",
         "@com_google_absl//absl/types:optional",
         "@com_google_absl//absl/types:span",
+        "@com_google_cel_cpp//base:attributes",
         "@com_google_cel_cpp//checker:type_checker_builder",
         "@com_google_cel_cpp//checker:validation_result",
         "@com_google_cel_cpp//common:ast",
@@ -142,6 +150,18 @@ pybind_library(
     ],
 )
 
+# Shares the `cel::Compiler` owned by a `cel.Env` with separately loaded
+# pybind11 modules (e.g. `cel_policy`).
+pybind_library(
+    name = "cel_compiler_capsule",
+    hdrs = ["cel_compiler_capsule.h"],
+    tags = ["freethreading_compatible"],
+    deps = [
+        ":cel_extension",
+        "@com_google_cel_cpp//compiler",
+    ],
+)
+
 cc_library(
     name = "status_macros",
     hdrs = ["status_macros.h"],
@@ -150,20 +170,36 @@ cc_library(
     ],
 )
 
+py_library(
+    name = "leak_check",
+    testonly = True,
+    srcs = ["leak_check.py"],
+    type_checking = True,
+    visibility = [":__subpackages__"],
+)
+
 py_test(
     name = "cel_test",
     srcs = ["cel_test.py"],
     data = [
         ":cel",
+        "//cel_expr_python/ext:ext_optional",
     ],
+    type_checking = True,
     deps = [
+        ":leak_check",
         "//testing:proto2_test_all_types_py_pb2",
         "@com_google_absl_py//absl/testing:absltest",
+        "@com_google_absl_py//absl/testing:parameterized",
+        "@com_google_cel_spec//proto/cel/expr:checked_py_pb2",
         "@com_google_protobuf//:protobuf",
         "@com_google_protobuf//:protobuf_python",
     ] + select({
         "@platforms//os:windows": [],
-        "//conditions:default": [":cel"],
+        "//conditions:default": [
+            ":cel",
+            "//cel_expr_python/ext:ext_optional",
+        ],
     }),
 )
 
@@ -173,7 +209,9 @@ py_test(
     data = [
         ":cel",
     ],
+    type_checking = True,
     deps = [
+        ":leak_check",
         "//testing:proto2_test_all_types_py_pb2",
         "@com_google_absl_py//absl/testing:absltest",
     ] + select({
@@ -193,9 +231,11 @@ py_test(
         "//cel_expr_python/ext:ext_optional",
         "//cel_expr_python/ext:ext_strings",
     ],
+    type_checking = True,
     deps = [
         "//testing:proto2_test_all_types_py_pb2",
         "@com_google_absl_py//absl/testing:absltest",
+        "@com_google_absl_py//absl/testing:parameterized",
     ] + select({
         "@platforms//os:windows": [],
         "//conditions:default": [
@@ -205,6 +245,24 @@ py_test(
             "//cel_expr_python/ext:ext_math",
             "//cel_expr_python/ext:ext_optional",
             "//cel_expr_python/ext:ext_strings",
+        ],
+    }),
+)
+
+py_test(
+    name = "cel_unknowns_test",
+    srcs = ["cel_unknowns_test.py"],
+    data = [
+        ":cel",
+    ],
+    deps = [
+        ":leak_check",
+        "@com_google_absl_py//absl/testing:absltest",
+        "@com_google_absl_py//absl/testing:parameterized",
+    ] + select({
+        "@platforms//os:windows": [],
+        "//conditions:default": [
+            ":cel",
         ],
     }),
 )
