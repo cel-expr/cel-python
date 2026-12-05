@@ -314,6 +314,25 @@ env = cel.NewEnv(pool, extensions=[ext_math.ExtMath()])
 expr = env.compile("math.sqrt(4)")
 ```
 
+#### Working with optional values
+
+When `ext_optional.ExtOptional()` is enabled, CEL `optional_type` values map to
+`cel.Optional` (`cel.Optional.of(value)` and `cel.Optional.none()`), and
+optional variable/function types can be declared with `cel.Type.Optional(...)`
+(or `cel.Type.OPTIONAL` for `optional_type<dyn>`):
+
+```python
+env = cel.NewEnv(
+    variables={"x": cel.Type.Optional(cel.Type.INT)},
+    extensions=[ext_optional.ExtOptional()],
+)
+res = env.compile("x").eval(data={"x": cel.Optional.of(42)})
+opt = res.plain_value()  # cel.Optional.of(42)
+print(opt.has_value())   # True
+print(opt.value())       # 42
+print(opt.or_value(0))   # 42
+```
+
 #### Defining a custom extension in Python
 
 You can define custom functions and pass them as an extension.
@@ -498,4 +517,68 @@ multiplier = 2
 act = cel_env.Activation({}, functions={"my_func": lambda x: x * multiplier})
 res = expr.eval(act)
 # res.value() == 84
+```
+
+### Partial evaluation with unknowns
+
+To evaluate expressions when some inputs or custom function results are not yet
+known, enable unknowns on `cel.Options` and pass `unknowns` to
+`Env.Activation()` or `Expression.eval()`:
+
+```python
+cache = {}
+
+def expensive_check(user_id):
+  if user_id not in cache:
+    raise cel.UnknownFunctionResultError("cache miss")
+  return cache[user_id]
+
+env = cel.NewEnv(
+    variables={
+        "is_admin": cel.Type.BOOL,
+        "user_id": cel.Type.STRING,
+        "users": cel.Type.List(
+            cel.Type("cel.expr.conformance.proto2.TestAllTypes")
+        ),
+    },
+    functions=[
+        cel.FunctionDecl(
+            "expensive_check",
+            [
+                cel.Overload(
+                    "expensive_check_string",
+                    return_type=cel.Type.BOOL,
+                    parameters=[cel.Type.STRING],
+                    impl=expensive_check,
+                )
+            ],
+        )
+    ],
+    options=cel.Options(enable_unknowns=True),
+)
+
+expr = env.compile(
+    "is_admin || users[3].single_string == 'ok' || expensive_check(user_id)"
+)
+res = expr.eval(
+    data={"is_admin": False, "user_id": "alice", "users": users},
+    unknowns=[
+        # Matches any element of `users` (wildcard must be the last qualifier).
+        cel.AttributePattern("users").qual_wildcard(),
+    ],
+)
+
+if res.type() == cel.Type.UNKNOWN:
+  unk = res.value()
+  print(unk.needed())  # ['expensive_check(...)', 'users[3]']
+  print(unk.has_function("expensive_check"))  # True
+  print(unk.match_attribute("users"))  # MatchType.PARTIAL
+  print(
+      unk.match_attribute(cel.Attribute("users").qual_int(3))
+  )  # MatchType.FULL
+  print(
+      unk.match_attribute(
+          cel.Attribute("users").qual_int(3).qual_string("single_string")
+      )
+  )  # MatchType.FULL
 ```
