@@ -68,7 +68,7 @@ def exercise2():
 
   try:
     expr = env.compile("request.auth.claims.group == 'admin'")
-  except RuntimeError as e:
+  except ValueError as e:
     print(f"Error compiling expression: {e}")
     return
 
