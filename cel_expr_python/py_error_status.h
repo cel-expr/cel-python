@@ -16,7 +16,8 @@
 #ifndef THIRD_PARTY_CEL_PYTHON_PY_ERROR_STATUS_H_
 #define THIRD_PARTY_CEL_PYTHON_PY_ERROR_STATUS_H_
 
-#include <stdexcept>
+#include <Python.h>  // IWYU pragma: keep - Needed for PyObject
+
 #include <utility>
 
 #include "absl/status/status.h"
@@ -41,7 +42,21 @@ namespace cel_python {
 // multiple threads.
 inline void InitPyErrorStatus() { pybind11::detail::get_internals(); }
 
-std::runtime_error StatusToException(const absl::Status& status);
+// A custom exception type that can be thrown from C++ to Python.
+// This allows us to propagate absl::Status through pybind11 without introducing
+// a dependency on pybind11_abseil:status_casters.
+class PYBIND11_EXPORT_EXCEPTION PyCelError
+    : public pybind11::builtin_exception {
+ public:
+  explicit PyCelError(const absl::Status& status);
+
+  void set_error() const override;
+
+ private:
+  PyObject* py_err_type_;
+};
+
+PyCelError StatusToException(const absl::Status& status);
 void ThrowIfError(const absl::Status& status);
 
 template <typename T>
