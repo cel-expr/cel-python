@@ -84,6 +84,10 @@ PyCelEnvInternal::PyCelEnvInternal(
       function_impls_(std::move(function_impls)) {
   cel_env_.GetCompilerOptions().parser_options.enable_pratt_parser =
       options.enable_pratt_parser;
+  // TODO(b/590210191): Enable opaque type validation once cel-python exposes
+  // type declarations in cel.NewEnv.
+  cel_env_.GetCompilerOptions().checker_options.enable_opaque_type_validation =
+      false;
 
   cel_env_.SetDescriptorPool(descriptor_pool_);
   cel_env_.SetConfig(env_config_.GetConfig());
@@ -290,11 +294,16 @@ absl::StatusOr<const cel::Compiler*> PyCelEnvInternal::GetCompiler() const {
 
 absl::StatusOr<std::unique_ptr<cel::Runtime>> PyCelEnvInternal::BuildRuntime(
     RuntimeMode runtime_mode) const {
+  if (options_.comprehension_max_iterations < 0) {
+    return absl::InvalidArgumentError(
+        "comprehension_max_iterations must be >= 0");
+  }
   cel::RuntimeOptions opts;
   opts.container = env_config_.GetConfig().GetContainerConfig().name;
   opts.enable_empty_wrapper_null_unboxing = true;
   opts.enable_qualified_type_identifiers = true;
   opts.enable_timestamp_duration_overflow_errors = true;
+  opts.comprehension_max_iterations = options_.comprehension_max_iterations;
   switch (runtime_mode) {
     case kStandard:
       break;
@@ -322,7 +331,11 @@ absl::StatusOr<std::unique_ptr<cel::Runtime>> PyCelEnvInternal::BuildRuntime(
         CEL_PYTHON_ASSIGN_OR_RETURN(
             cel::Type type,
             cel::TypeInfoToType(parameter, descriptor_pool_.get(), &arena));
-        param_kinds.push_back(static_cast<cel::Kind>(type.kind()));
+        cel::Kind kind = static_cast<cel::Kind>(type.kind());
+        if (kind == cel::Kind::kDyn || kind == cel::Kind::kTypeParam) {
+          kind = cel::Kind::kAny;
+        }
+        param_kinds.push_back(kind);
       }
       cel::FunctionDescriptor descriptor(
           function_config.name, overload_config.is_member_function, param_kinds,
