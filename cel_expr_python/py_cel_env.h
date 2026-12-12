@@ -23,6 +23,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "base/attribute.h"
 #include "common/container.h"
 #include "cel_expr_python/py_cel_activation.h"
 #include "cel_expr_python/py_cel_arena.h"
@@ -63,7 +64,8 @@ class PyCelEnv {
   std::shared_ptr<PyCelActivation> NewActivation(
       const std::unordered_map<std::string, PyObject*>& data,
       const std::vector<std::shared_ptr<PyCelFunction>>& functions,
-      const std::shared_ptr<PyCelArena>& arena);
+      const std::shared_ptr<PyCelArena>& arena,
+      const std::vector<cel::AttributePattern>& unknown_patterns = {});
 
   std::shared_ptr<PyCelEnvInternal> GetEnv() { return env_; }
 
