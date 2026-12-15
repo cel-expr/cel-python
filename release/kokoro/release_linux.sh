@@ -76,9 +76,9 @@ fi
 # (~/.cache/pip) can encounter permission/sandbox restrictions or lead to stale
 # dependency resolution. Disabling the cache ensures a reliable, reproducible install.
 pip install --no-cache-dir -U keyring keyrings.google-artifactregistry-auth twine
-curl -fsSL https://github.com/pypa/cibuildwheel/archive/refs/tags/v4.1.0.tar.gz -o cibuildwheel-4.1.0.tar.gz
-pip install --no-cache-dir cibuildwheel-4.1.0.tar.gz
-rm -f cibuildwheel-4.1.0.tar.gz
+curl -fsSL https://github.com/pypa/cibuildwheel/archive/refs/tags/v4.4.0.tar.gz -o cibuildwheel-4.4.0.tar.gz
+pip install --no-cache-dir cibuildwheel-4.4.0.tar.gz
+rm -f cibuildwheel-4.4.0.tar.gz
 
 # ==============================================================================
 # FUTURE-PROOF RUNTIME PATCHING OF CIBUILDWHEEL
@@ -128,15 +128,13 @@ else:
 # 2. Read and discard the 32KB padding to keep the stream clean
 target_read = """                # add the last line to output, without the footer
                 output_io.write(line[0:footer_offset])
-                output_io.flush()
-                break"""
+                output_io.flush()"""
 
 replacement_read = """                # add the last line to output, without the footer
                 output_io.write(line[0:footer_offset])
                 output_io.flush()
                 # Read and discard the 32KB padding line to clear the stream!
-                self.bash_stdout.readline()
-                break"""
+                self.bash_stdout.readline()"""
 
 if target_read in content:
     content = content.replace(target_read, replacement_read)
