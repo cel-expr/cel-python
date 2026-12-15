@@ -36,6 +36,7 @@ py_library(
     data = [
         "//cel_expr_python:cel",
     ],
+    type_checking = True,
     deps = select({
         "@platforms//os:windows": [],
         "//conditions:default": ["//cel_expr_python:cel"],
@@ -49,6 +50,7 @@ py_test(
         ":sample_cel_ext_cc",
         "//cel_expr_python:cel",
     ],
+    type_checking = True,
     deps = [
         ":sample_cel_ext_py",
         "@com_google_absl_py//absl/testing:absltest",
