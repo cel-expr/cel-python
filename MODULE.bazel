@@ -53,7 +53,7 @@ bazel_dep(name = "protobuf", version = "33.4", repo_name = "com_google_protobuf"
 bazel_dep(name = "pybind11_abseil", version = "202402.0")
 
 # https://registry.bazel.build/modules/pybind11_bazel
-bazel_dep(name = "pybind11_bazel", version = "3.0.0")
+bazel_dep(name = "pybind11_bazel", version = "3.0.3")
 
 # https://registry.bazel.build/modules/rules_cc
 bazel_dep(name = "rules_cc", version = "0.2.18")
@@ -66,7 +66,7 @@ single_version_override(
 bazel_dep(name = "rules_proto", version = "7.1.0")
 
 # https://registry.bazel.build/modules/rules_python
-bazel_dep(name = "rules_python", version = "1.9.0")
+bazel_dep(name = "rules_python", version = "2.5.2")
 
 # Configure rules_python's hermetic toolchains to resolve external
 # dependencies natively. Under Windows, compiling pybind C++ extensions

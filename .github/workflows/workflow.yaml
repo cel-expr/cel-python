@@ -18,6 +18,10 @@ jobs:
   Bazel-Tests:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.11', '3.12', '3.13', '3.14', '3.15']
     steps:
       - run: echo "🎉 The job was automatically triggered by a ${{ github.event_name }} event."
       - run: echo "🐧 Job is running on a ${{ runner.os }} server!"
@@ -30,9 +34,11 @@ jobs:
             # Avoid downloading Bazel every time.
             bazelisk-cache: true
             # Store build cache per workflow.
-            disk-cache: ${{ github.workflow }}
+            disk-cache: ${{ github.workflow }}-py${{ matrix.python-version }}
             # Share repository cache between workflows.
             repository-cache: true
+      - name: Select Python ${{ matrix.python-version }}
+        run: sed -i 's/python_version = "3.11"/python_version = "${{ matrix.python-version }}"/g' MODULE.bazel
       - name: Bazel Output Version
         run: bazelisk --version
       - name: Build everything
