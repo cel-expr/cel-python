@@ -34,6 +34,7 @@
 #include "absl/status/statusor.h"
 #include "absl/strings/str_format.h"
 #include "absl/synchronization/mutex.h"
+#include "base/attribute.h"
 #include "checker/validation_result.h"
 #include "common/ast.h"
 #include "common/ast_proto.h"
@@ -49,6 +50,7 @@
 #include "cel_expr_python/py_cel_env_internal.h"
 #include "cel_expr_python/py_cel_function.h"
 #include "cel_expr_python/py_cel_type.h"
+#include "cel_expr_python/py_cel_unknown.h"
 #include "cel_expr_python/py_cel_value.h"
 #include "cel_expr_python/py_error_status.h"
 #include "cel_expr_python/status_macros.h"
@@ -79,14 +81,17 @@ void PyCelExpression::DefinePythonBindings(py::module& m) {
                  data,
              const std::optional<std::vector<std::shared_ptr<PyCelFunction>>>&
                  functions,
-             const std::shared_ptr<PyCelArena>& arena = nullptr) -> PyCelValue {
+             const std::shared_ptr<PyCelArena>& arena = nullptr,
+             const py::object& unknowns = py::none()) -> PyCelValue {
             if (activation) {
-              if (data || functions || arena) {
+              if (data || functions || arena || !unknowns.is_none()) {
                 throw StatusToException(absl::InvalidArgumentError(
                     "Cannot provide both activation and any other arguments."));
               }
               return ThrowIfError(self.Eval(**activation));
             }
+            std::vector<cel::AttributePattern> unknown_patterns =
+                ExtractUnknownPatterns(unknowns);
             std::unordered_map<std::string, PyObject*> data_ptrs;
             if (data) {
               for (auto const& [key, val] : *data) {
@@ -97,10 +102,11 @@ void PyCelExpression::DefinePythonBindings(py::module& m) {
                 self.env_, data_ptrs,
                 functions.value_or(
                     std::vector<std::shared_ptr<PyCelFunction>>{}),
-                arena ? arena : NewArena())));
+                arena ? arena : NewArena(), unknown_patterns)));
           },
           py::arg("activation") = py::none(), py::arg("data") = py::none(),
-          py::arg("functions") = py::none(), py::arg("arena") = nullptr);
+          py::arg("functions") = py::none(), py::arg("arena") = nullptr,
+          py::arg("unknowns") = py::none());
 }
 
 absl::StatusOr<PyCelExpression> PyCelExpression::Compile(
@@ -183,6 +189,10 @@ absl::StatusOr<const cel::Program*> PyCelExpression::GetProgram() {
 absl::StatusOr<PyCelValue> PyCelExpression::Eval(
     const PyCelActivation& activation) {
   ABSL_CHECK(PyGILState_Check());
+  if (activation.HasUnknownPatterns() && !env_->GetOptions().enable_unknowns) {
+    return absl::InvalidArgumentError(
+        "unknowns cannot be provided when Options.enable_unknowns is False");
+  }
   std::shared_ptr<PyCelArena> arena = activation.GetArena();
   std::shared_ptr<PyCelEnvInternal> env = activation.GetEnv();
   cel::Value result;
