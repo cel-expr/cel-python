@@ -248,7 +248,7 @@ def exercise1():
 ```
 
 If there is a syntax or type-check error, the `compile` function
-will raise a `RuntimeError` exception. When the expression
+will raise a `ValueError` exception. When the expression
 is well-formed, the result of the call is an executable `cel.Expression`.
 
 ### Evaluate the expression
@@ -383,7 +383,7 @@ def exercise2():
 
   try:
     expr = env.compile("request.auth.claims.group == 'admin'")
-  except RuntimeError as e:
+  except ValueError as e:
     print(f"Error compiling expression: {e}")
     return
 
@@ -704,7 +704,7 @@ Rerunning the program, you should see the following error:
 ```
 === Exercise 4: Standard extensions ===
 
-RuntimeError: INVALID_ARGUMENT: ERROR: <input>:1:1: undeclared reference to 'math' (in container '')
+ValueError: INVALID_ARGUMENT: ERROR: <input>:1:1: undeclared reference to 'math' (in container '')
  | math.sqrt(2)
  | ^
 ```
@@ -807,7 +807,7 @@ def exercise5():
 Rerunning the code, you should see the following error:
 
 ```
-RuntimeError: INVALID_ARGUMENT: ERROR: <input>:1:29: undeclared reference to 'contains' (in container '')
+ValueError: INVALID_ARGUMENT: ERROR: <input>:1:29: undeclared reference to 'contains' (in container '')
  | request.auth.claims.contains('group', 'admin')
  | ............................^ [INVALID_ARGUMENT]
 ```

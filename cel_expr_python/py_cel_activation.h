@@ -22,6 +22,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "base/attribute.h"
 #include "runtime/activation.h"
 #include "cel_expr_python/py_cel_arena.h"
 #include <pybind11/pybind11.h>
@@ -36,20 +37,24 @@ class PyCelActivation {
  public:
   static void DefinePythonBindings(pybind11::module& m);
 
-  PyCelActivation(std::shared_ptr<PyCelEnvInternal> env,
-                  const std::unordered_map<std::string, PyObject*>& data,
-                  const std::vector<std::shared_ptr<PyCelFunction>>& functions,
-                  const std::shared_ptr<PyCelArena>& arena);
+  PyCelActivation(
+      std::shared_ptr<PyCelEnvInternal> env,
+      const std::unordered_map<std::string, PyObject*>& data,
+      const std::vector<std::shared_ptr<PyCelFunction>>& functions,
+      const std::shared_ptr<PyCelArena>& arena,
+      const std::vector<cel::AttributePattern>& unknown_patterns = {});
   ~PyCelActivation();
 
   std::shared_ptr<PyCelEnvInternal> GetEnv() const;
   std::shared_ptr<PyCelArena> GetArena() const { return arena_; }
   const cel::Activation* GetActivation() const { return &activation_; }
+  bool HasUnknownPatterns() const { return has_unknown_patterns_; }
 
  private:
   std::shared_ptr<PyCelEnvInternal> env_;
   std::shared_ptr<PyCelArena> arena_;
   cel::Activation activation_;
+  bool has_unknown_patterns_ = false;
 };
 
 }  // namespace cel_python

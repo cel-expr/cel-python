@@ -49,6 +49,7 @@ py_test(
     env = {
         "TEST_FILES": ",".join(["$(rlocationpath %s)" % t for t in _ALL_TESTS]),
     },
+    type_checking = True,
     deps = [
         "//testing:proto2_test_all_types_py_pb2",
         "//testing:proto3_test_all_types_py_pb2",
