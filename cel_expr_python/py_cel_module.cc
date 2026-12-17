@@ -19,10 +19,12 @@
 #include "cel_expr_python/py_cel_expression.h"
 #include "cel_expr_python/py_cel_function.h"
 #include "cel_expr_python/py_cel_function_decl.h"
+#include "cel_expr_python/py_cel_optional.h"
 #include "cel_expr_python/py_cel_options.h"
 #include "cel_expr_python/py_cel_overload.h"
 #include "cel_expr_python/py_cel_python_extension.h"
 #include "cel_expr_python/py_cel_type.h"
+#include "cel_expr_python/py_cel_unknown.h"
 #include "cel_expr_python/py_cel_value.h"
 #include "cel_expr_python/py_error_status.h"
 #include <pybind11/pybind11.h>
@@ -35,6 +37,7 @@ PYBIND11_MODULE(cel, m, pybind11::mod_gil_not_used()) {
 
   PyCelArena::DefinePythonBindings(m);
   PyCelType::DefinePythonBindings(m);
+  PyCelOptional::DefinePythonBindings(m);
   PyCelValue::DefinePythonBindings(m);
   PyCelActivation::DefinePythonBindings(m);
   PyCelExpression::DefinePythonBindings(m);
@@ -45,6 +48,7 @@ PYBIND11_MODULE(cel, m, pybind11::mod_gil_not_used()) {
   PyCelOptions::DefinePythonBindings(m);
   PyCelEnvConfig::DefinePythonBindings(m);
   PyCelEnv::DefinePythonBindings(m);
+  PyCelUnknown::DefinePythonBindings(m);
 }
 
 }  // namespace cel_python
