@@ -53,11 +53,20 @@ std::string GenericRepr(py::handle self) {
 
 void PyCelOptions::DefinePythonBindings(pybind11::module& m) {
   py::class_<PyCelOptions, std::shared_ptr<PyCelOptions>>(m, "Options")
-      .def(py::init([](bool enable_pratt_parser) {
-             return PyCelOptions{.enable_pratt_parser = enable_pratt_parser};
+      .def(py::init([](bool enable_pratt_parser,
+                       int comprehension_max_iterations, bool enable_unknowns) {
+             return PyCelOptions{
+                 .enable_pratt_parser = enable_pratt_parser,
+                 .comprehension_max_iterations = comprehension_max_iterations,
+                 .enable_unknowns = enable_unknowns};
            }),
-           py::arg("enable_pratt_parser") = true)
+           py::arg("enable_pratt_parser") = true,
+           py::arg("comprehension_max_iterations") = 10000,
+           py::arg("enable_unknowns") = false)
       .def_readwrite("enable_pratt_parser", &PyCelOptions::enable_pratt_parser)
+      .def_readwrite("comprehension_max_iterations",
+                     &PyCelOptions::comprehension_max_iterations)
+      .def_readwrite("enable_unknowns", &PyCelOptions::enable_unknowns)
       .def("__repr__", &GenericRepr);
 }
 
