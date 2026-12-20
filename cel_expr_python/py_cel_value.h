@@ -44,7 +44,7 @@ class PyCelValue {
  public:
   static void DefinePythonBindings(pybind11::module& m);
 
-  PyCelValue(cel::Value& cel_value, std::shared_ptr<PyCelArena> arena,
+  PyCelValue(cel::Value cel_value, std::shared_ptr<PyCelArena> arena,
              std::shared_ptr<PyCelEnvInternal> env);
 
   // Move constructor.
@@ -88,10 +88,11 @@ class PyCelValue {
 // Variant of PyCelValue that is used to access a specific element of a list.
 class PyCelListItemAccessor : public PyCelValue {
  public:
-  PyCelListItemAccessor(cel::Value celValue, int index,
+  PyCelListItemAccessor(cel::ListValue list_value, int index,
                         std::shared_ptr<PyCelArena> arena,
                         std::shared_ptr<PyCelEnvInternal> env)
-      : PyCelValue(celValue, std::move(arena), std::move(env)), index_(index) {}
+      : PyCelValue(std::move(list_value), std::move(arena), std::move(env)),
+        index_(index) {}
 
   // Move constructor.
   PyCelListItemAccessor(PyCelListItemAccessor&& other) noexcept;
@@ -118,10 +119,10 @@ class PyCelListItemAccessor : public PyCelValue {
 // Variant of PyCelValue that is used to access a specific value from a map.
 class PyCelMapItemAccessor : public PyCelValue {
  public:
-  PyCelMapItemAccessor(cel::Value celValue, cel::Value key,
+  PyCelMapItemAccessor(cel::MapValue map_value, cel::Value key,
                        std::shared_ptr<PyCelArena> arena,
                        std::shared_ptr<PyCelEnvInternal> env)
-      : PyCelValue(celValue, std::move(arena), std::move(env)),
+      : PyCelValue(std::move(map_value), std::move(arena), std::move(env)),
         key_(std::move(key)) {}
 
   // Move constructor.
@@ -146,11 +147,13 @@ class PyCelMapItemAccessor : public PyCelValue {
   bool resolved_ ABSL_GUARDED_BY(mutex_) = false;
 };
 
+// This should be called with the GIL held.
 PyObject* CelValueToPyObject(const cel::Value& cel_value,
                              const std::shared_ptr<PyCelEnvInternal>& env,
                              const std::shared_ptr<PyCelArena>& arena,
                              bool plain_value);
 
+// This should be called with the GIL held.
 absl::StatusOr<cel::Value> PyObjectToCelValue(
     PyObject* py_object, const PyCelType& expected_type,
     absl::FunctionRef<std::string()> context,
